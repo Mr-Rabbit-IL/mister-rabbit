@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>...</title><meta name="robots" content="noindex,nofollow">
+<style>html,body{margin:0;min-height:100vh;background:#0b0a0d;color:#d9cfc0;font-family:'Courier New',monospace;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center}
+.flick{animation:f 6s infinite}@keyframes f{0%,96%,100%{opacity:1}97%{opacity:.2}98%{opacity:.8}99%{opacity:.1}}</style></head>
+<body><p id="m" style="opacity:.3">🐇 ...</p>
+<script>
+const BASE = "/mister-rabbit/", ITER = 150000;
+const enc = new TextEncoder();
+async function derive(path, salt, bits){
+  const k = await crypto.subtle.importKey("raw", enc.encode(path), "PBKDF2", false, ["deriveBits"]);
+  return new Uint8Array(await crypto.subtle.deriveBits({name:"PBKDF2", hash:"SHA-256", salt:enc.encode(salt), iterations:ITER}, k, bits));
+}
+function locked(){
+  document.title = "נעול";
+  document.body.innerHTML = '<h1 class="flick" style="font-weight:normal;letter-spacing:.1em">הדלת הזאת לא נפתחת.</h1><p>הארנב צוחק עליך.</p><p style="opacity:.35">🐇</p>';
+}
+(async () => {
+  let p = decodeURIComponent(location.pathname);
+  if (p.toLowerCase().startsWith(BASE.toLowerCase())) p = p.slice(BASE.length);
+  p = p.replace(/index\.html$/i, "").replace(/^\/+|\/+$/g, "").toLowerCase();
+  if (!p) return locked();
+  try {
+    const id = [...await derive(p, "mr-rabbit-id", 128)].map(b => b.toString(16).padStart(2, "0")).join("");
+    const r = await fetch(BASE + "p/" + id + ".bin", {cache: "no-store"});
+    if (!r.ok) return locked();
+    const buf = new Uint8Array(await r.arrayBuffer());
+    const key = await crypto.subtle.importKey("raw", await derive(p, "mr-rabbit-key", 256), "AES-GCM", false, ["decrypt"]);
+    const html = new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM", iv:buf.slice(0, 12)}, key, buf.slice(12)));
+    document.open(); document.write(html); document.close();
+  } catch (e) { locked(); }
+})();
+</script></body></html>
